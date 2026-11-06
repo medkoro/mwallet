@@ -1,0 +1,47 @@
+# Python
+venv/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+env/
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+
+# Data (Too large for GitHub)
+data/paysim.csv
+data/archive.zip
+data/*.log
+data/failed/*.log
+*.parquet
+*.csv
+
+# Spark & Checkpoints
+checkpoints/
+spark-warehouse/
+metastore_db/
+derby.log
+.DS_Store
+.vscode/
+.idea/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*.Zone.Identifier
