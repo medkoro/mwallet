@@ -1,4 +1,4 @@
-# mWallet Big Data Pipeline - TP3
+# mWallet Big Data Pipeline 
 
 ## Architecture
 - **Infrastructure:** Docker (`hadoopnet` network), Hadoop 3, Kafka KRaft 3.7.2.
