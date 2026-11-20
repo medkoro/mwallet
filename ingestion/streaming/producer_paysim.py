@@ -1,7 +1,6 @@
-import json, time, logging, uuid, sys, os
+import json, time, logging, uuid, sys, os, argparse
 import pandas as pd
 from kafka import KafkaProducer
-from kafka.errors import KafkaError
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..")))
 from config.settings import KAFKA_BOOTSTRAP_HOST, TOPIC_RAW
@@ -9,45 +8,63 @@ from config.settings import KAFKA_BOOTSTRAP_HOST, TOPIC_RAW
 logging.basicConfig(level=logging.INFO, format="%(asctime)s | %(levelname)s | %(message)s")
 log = logging.getLogger("producer")
 
-producer = KafkaProducer(
-    bootstrap_servers=[KAFKA_BOOTSTRAP_HOST],
-    value_serializer=lambda v: json.dumps(v).encode("utf-8"),
-    acks="all", retries=5, retry_backoff_ms=500,
-    max_in_flight_requests_per_connection=1
-)
+ap = argparse.ArgumentParser()
+ap.add_argument("--rate", type=int, default=2000, help="target tx/sec")
+ap.add_argument("--limit", type=int, default=500_000, help="max rows to send (0 = all)")
+ap.add_argument("--loop", action="store_true", help="replay forever (for continuous streaming demo)")
+args = ap.parse_args()
 
 CSV_PATH = "data/paysim.csv"
+FAILED = "data/failed/failed_paysim.log"
+os.makedirs(os.path.dirname(FAILED), exist_ok=True)
 
-def send(topic, data):
-    try:
-        md = producer.send(topic, value=data).get(timeout=10)
-        # On n'affiche qu'une ligne sur 100 pour ne pas spammer le terminal
-        if md.offset % 100 == 0:
-            log.info(f"OK off={md.offset} type={data['type']} amount={data['amount']}")
-    except KafkaError as e:
-        log.error(f"Failed: {e}")
-        with open("data/failed/failed_paysim.log", "a") as f:
+def make_producer():
+    return KafkaProducer(
+        bootstrap_servers=[KAFKA_BOOTSTRAP_HOST],
+        value_serializer=lambda v: json.dumps(v).encode("utf-8"),
+        acks="all", retries=5, retry_backoff_ms=500,
+        linger_ms=20, batch_size=64 * 1024, compression_type="gzip",
+    )
+
+def on_error(data):
+    def _cb(exc):
+        log.error(f"Failed: {exc}")
+        with open(FAILED, "a") as f:
             f.write(json.dumps(data) + "\n")
+    return _cb
+
+def run():
+    producer = make_producer()
+    sent, t0 = 0, time.time()
+    for chunk in pd.read_csv(CSV_PATH, chunksize=1000):
+        for r in chunk.itertuples(index=False):
+            tx = {
+                "transaction_id": str(uuid.uuid4()),
+                "step": int(r.step), "type": r.type, "amount": float(r.amount),
+                "nameOrig": r.nameOrig, "oldbalanceOrg": float(r.oldbalanceOrg),
+                "newbalanceOrig": float(r.newbalanceOrig), "nameDest": r.nameDest,
+                "oldbalanceDest": float(r.oldbalanceDest),
+                "newbalanceDest": float(r.newbalanceDest),
+                "isFraud": int(r.isFraud), "isFlaggedFraud": int(r.isFlaggedFraud),
+            }
+            producer.send(TOPIC_RAW, value=tx).add_errback(on_error(tx))  # async
+            sent += 1
+            if args.limit and sent >= args.limit:
+                producer.flush(); producer.close(); return sent
+        # rate control: one sleep per chunk, not per row
+        expected = sent / args.rate
+        elapsed = time.time() - t0
+        if expected > elapsed:
+            time.sleep(expected - elapsed)
+        if sent % 50_000 == 0:
+            log.info(f"sent={sent} rate={sent/(time.time()-t0):.0f} tx/s")
+    producer.flush()
+    producer.close()
+    return sent
 
 if __name__ == "__main__":
-    log.info(f"Lecture de {CSV_PATH} et envoi vers {KAFKA_BOOTSTRAP_HOST}")
-
-    # Lecture par chunks pour ne pas saturer la RAM
-    for chunk in pd.read_csv(CSV_PATH, chunksize=100):
-        for _, row in chunk.iterrows():
-            tx = {
-                "transaction_id": str(uuid.uuid4())[:8],
-                "step": int(row["step"]),
-                "type": str(row["type"]),
-                "amount": float(row["amount"]),
-                "nameOrig": str(row["nameOrig"]),
-                "oldbalanceOrg": float(row["oldbalanceOrg"]),
-                "newbalanceOrig": float(row["newbalanceOrig"]),
-                "nameDest": str(row["nameDest"]),
-                "oldbalanceDest": float(row["oldbalanceDest"]),
-                "newbalanceDest": float(row["newbalanceDest"]),
-                "isFraud": int(row["isFraud"]),
-                "isFlaggedFraud": int(row["isFlaggedFraud"])
-            }
-            send(TOPIC_RAW, tx)
-            time.sleep(0.01) # Environ 100 transactions par seconde
+    while True:
+        n = run()
+        log.info(f"Done: {n} messages")
+        if not args.loop:
+            break

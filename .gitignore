@@ -46,3 +46,5 @@ derby.log
 *.swo
 *.Zone.Identifier
 *.Zone.Identifier
+*:Zone.Identifier
+*.pdf
