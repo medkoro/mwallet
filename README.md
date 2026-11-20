@@ -1,3 +1,5 @@
+![Architecture](docs/architecture.png)
+
 # mWallet Big Data Pipeline 
 
 ## Architecture
