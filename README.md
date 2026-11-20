@@ -34,6 +34,14 @@ docker exec hadoop-master hdfs dfs -put /path/to/paysim.csv /data/raw/batch/pays
 # docker exec hadoop-master hdfs dfs -put /tmp/paysim.csv /data/raw/batch/paysim.csv
 ```
 
+## Batch analytics (cold path)
+Run after batch ingestion / streaming has populated HDFS:
+```bash
+docker cp analytics/batch_indicators.py hadoop-master:/tmp/batch_indicators.py
+docker exec -it hadoop-master spark-submit /tmp/batch_indicators.py
+```
+Outputs: `/data/processed/indicators_by_type` and `/data/processed/summary` (Parquet).
+
 ## Streaming ingestion (hot path)
 Copy the Spark job into the master container, then run it (Kafka connector is resolved from the Ivy cache):
 ```bash
