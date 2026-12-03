@@ -59,10 +59,26 @@ python ingestion/streaming/producer_paysim.py            # 500k messages at ~200
 # python ingestion/streaming/producer_paysim.py --limit 0 --loop   # full dataset, continuous
 ```
 
+## ML training (cold path)
+Run after the PaySim CSV is loaded into HDFS. Training reads the **batch** file
+`/data/raw/batch/paysim.csv` (cold path); the Kafka stream is reserved for inference.
+The default sample is 200,000 rows, sized to fit the 2-executor cluster:
+```bash
+docker cp analytics/train_fraud_model.py hadoop-master:/tmp/train_fraud_model.py
+docker exec -it hadoop-master spark-submit /tmp/train_fraud_model.py
+# smaller sample (optional): --sample-limit 50000
+# full 6.36M rows (not recommended on this cluster): --sample-limit 0
+```
+Outputs:
+- `/models/fraud/<version>/model` (versioned PipelineModel), `metadata.json`, and `/models/fraud/LATEST`
+- `/data/processed/ml_metrics` (baseline, validation and test metrics with confusion matrix, precision, recall, F1)
+- The job also reloads the saved model and scores 10 test rows as a smoke test.
+
 ## Verify
 ```bash
 docker exec hadoop-master hdfs dfs -count /data/raw/stream
 docker exec hadoop-master hdfs dfs -du -h /data/raw/stream
+docker exec hadoop-master hdfs dfs -ls -h /models/fraud /data/processed/ml_metrics
 ```
 
 ## Stop
