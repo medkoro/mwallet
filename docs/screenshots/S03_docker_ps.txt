@@ -1,0 +1,4 @@
+kafka	Up 7 minutes
+hadoop-slave2	Up 7 minutes
+hadoop-slave1	Up 7 minutes
+hadoop-master	Up 7 minutes

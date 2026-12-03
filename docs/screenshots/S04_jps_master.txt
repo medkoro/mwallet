@@ -1,0 +1,4 @@
+771 ResourceManager
+199 NameNode
+2089 Jps
+477 SecondaryNameNode

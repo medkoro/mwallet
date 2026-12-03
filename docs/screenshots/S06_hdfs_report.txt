@@ -1,0 +1,8 @@
+DFS Remaining: 1921598611456 (1.75 TB)
+	Missing blocks: 0
+	Missing blocks (with replication factor 1): 0
+Live datanodes (2):
+DFS Remaining: 960799305728 (894.81 GB)
+DFS Remaining%: 88.87%
+DFS Remaining: 960799305728 (894.81 GB)
+DFS Remaining%: 88.87%

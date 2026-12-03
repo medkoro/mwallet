@@ -1,0 +1,20 @@
+Found 25 items
+drwxr-xr-x   - root supergroup          0 2026-11-20 18:31 /data/raw/stream/_spark_metadata
+-rw-r--r--   2 root supergroup      1.5 K 2026-11-20 18:31 /data/raw/stream/part-00000-003c4a51-98b7-449e-bc23-ac8a225bf446-c000.snappy.parquet
+-rw-r--r--   2 root supergroup      1.5 K 2026-11-20 18:30 /data/raw/stream/part-00000-13fb6d00-ffa5-4866-80d5-c85c31e5e11d-c000.snappy.parquet
+-rw-r--r--   2 root supergroup      1.3 M 2026-11-07 17:25 /data/raw/stream/part-00000-2dfc1acf-3b8e-459b-a1dc-29752948b153-c000.snappy.parquet
+-rw-r--r--   2 root supergroup      1.5 K 2026-11-20 18:29 /data/raw/stream/part-00000-3e4482b5-016a-464b-a4c9-8828804145a4-c000.snappy.parquet
+-rw-r--r--   2 root supergroup      1.5 K 2026-11-20 18:28 /data/raw/stream/part-00000-446f4a70-625a-4216-b34c-29e2adc87d42-c000.snappy.parquet
+-rw-r--r--   2 root supergroup      1.5 K 2026-11-20 18:29 /data/raw/stream/part-00000-5d92e5a4-a536-45d0-981a-8e3e2d2c84be-c000.snappy.parquet
+-rw-r--r--   2 root supergroup      1.3 M 2026-11-07 17:27 /data/raw/stream/part-00000-60cd1f77-54dc-453e-9b8b-0c4ed524786b-c000.snappy.parquet
+-rw-r--r--   2 root supergroup      1.5 K 2026-11-20 18:31 /data/raw/stream/part-00000-6f7d13c7-0140-4dee-b005-73e3fb920d2b-c000.snappy.parquet
+-rw-r--r--   2 root supergroup      1.5 K 2026-11-20 18:30 /data/raw/stream/part-00000-93720427-880b-4644-abdb-1aa75d5f4c72-c000.snappy.parquet
+-rw-r--r--   2 root supergroup      1.5 K 2026-11-20 18:28 /data/raw/stream/part-00000-9f0dbc81-4b7c-4d04-8aaa-1a3464c1c3ce-c000.snappy.parquet
+-rw-r--r--   2 root supergroup      4.1 K 2026-11-07 17:27 /data/raw/stream/part-00000-be04ad19-4396-4f38-8fc6-9345968d1f5a-c000.snappy.parquet
+-rw-r--r--   2 root supergroup      1.3 M 2026-11-07 17:26 /data/raw/stream/part-00000-c1ad29a4-51dc-4118-837e-2a367813e076-c000.snappy.parquet
+-rw-r--r--   2 root supergroup      1.5 K 2026-11-07 17:24 /data/raw/stream/part-00000-c4ad60f4-7ed0-467d-acbf-2660e5eb42fc-c000.snappy.parquet
+-rw-r--r--   2 root supergroup      1.3 M 2026-11-07 17:26 /data/raw/stream/part-00000-db0231c7-eb4a-446d-bcf8-64ccbd02c27f-c000.snappy.parquet
+-rw-r--r--   2 root supergroup      1.3 M 2026-11-07 17:26 /data/raw/stream/part-00001-7ce2417d-1e50-4ced-bd60-9476dbab8f3a-c000.snappy.parquet
+-rw-r--r--   2 root supergroup      1.3 M 2026-11-07 17:26 /data/raw/stream/part-00001-85f775d6-bc35-4b80-aa56-cdee2a925231-c000.snappy.parquet
+-rw-r--r--   2 root supergroup      4.1 K 2026-11-07 17:27 /data/raw/stream/part-00001-94f4c03b-e9cd-48ca-a89a-2794030c9f42-c000.snappy.parquet
+-rw-r--r--   2 root supergroup      1.3 M 2026-11-07 17:25 /data/raw/stream/part-00001-b4ad5ef9-c537-40bc-a136-b8db0a689b49-c000.snappy.parquet

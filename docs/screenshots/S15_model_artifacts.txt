@@ -1,0 +1,5 @@
+Found 3 items
+drwxr-xr-x   - root supergroup          0 2026-12-02 12:28 /models/fraud/20261202_122818
+drwxr-xr-x   - root supergroup          0 2026-12-03 08:16 /models/fraud/20261203_081623
+-rw-r--r--   2 root supergroup         15 2026-12-03 08:16 /models/fraud/LATEST
+20261203_081623
