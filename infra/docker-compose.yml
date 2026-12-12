@@ -1,0 +1,212 @@
+name: mwallet
+
+# Profil 10 Go de RAM : la somme des plafonds (mem_limit) est d'environ 9,4 Go ;
+# pic mesuré (ingestion + inférence + restitution) : environ 6 Go. Arrêter les autres stacks Docker avant.
+
+x-hadoop-image: &hadoop-image
+  build:
+    context: ..
+    dockerfile: infra/hadoop/Dockerfile
+  image: mwallet/hadoop:3.3.6-spark3.5.0
+
+x-python-image: &python-image
+  build:
+    context: ..
+    dockerfile: infra/python/Dockerfile
+  image: mwallet/python:1.0
+
+x-postgres-env: &postgres-env
+  POSTGRES_DB: ${POSTGRES_DB:-mwallet}
+  POSTGRES_USER: ${POSTGRES_USER:-mwallet}
+  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-mwallet}
+
+x-app-env: &app-env
+  KAFKA_BOOTSTRAP_HOST: kafka:29092
+  TOPIC_RAW: raw-stream
+  TOPIC_RESULTS: results-stream
+  TOPIC_DLQ: dlq-stream
+  POSTGRES_HOST: postgres
+  POSTGRES_PORT: 5432
+  POSTGRES_DB: ${POSTGRES_DB:-mwallet}
+  POSTGRES_USER: ${POSTGRES_USER:-mwallet}
+  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-mwallet}
+  WEBHDFS_URL: http://hadoop-master:9870/webhdfs/v1
+
+services:
+  hadoop-master:
+    <<: *hadoop-image
+    hostname: hadoop-master
+    command: ["/usr/local/bin/master-start.sh"]
+    mem_limit: 2816m          # NN 384m + SNN 192m + RM 384m + 2 drivers Spark (client)
+    ports:
+      - "${HDFS_UI_PORT:-9870}:9870"
+      - "${YARN_UI_PORT:-8088}:8088"
+      - "${HDFS_RPC_PORT:-9000}:9000"
+      - "${HDFS_SECONDARY_UI_PORT:-16010}:16010"
+      - "${HADOOP_HISTORY_PORT:-7007}:7007"
+    volumes:
+      - namenode_data:/root/hdfs/namenode
+      - ..:/workspace:ro
+    depends_on:
+      hadoop-slave1:
+        condition: service_started
+      hadoop-slave2:
+        condition: service_started
+    healthcheck:
+      test: ["CMD-SHELL", "hdfs dfsadmin -report >/dev/null 2>&1"]
+      interval: 30s
+      timeout: 10s
+      retries: 10
+      start_period: 90s
+    networks:
+      - hadoopnet
+    restart: unless-stopped
+
+  hadoop-slave1:
+    <<: *hadoop-image
+    hostname: hadoop-slave1
+    command: ["/usr/local/bin/worker-start.sh"]
+    mem_limit: 2560m          # YARN 2048 Mo + DataNode 256m + NodeManager 256m
+    volumes:
+      - datanode1_data:/root/hdfs/datanode
+    networks:
+      - hadoopnet
+    restart: unless-stopped
+
+  hadoop-slave2:
+    <<: *hadoop-image
+    hostname: hadoop-slave2
+    command: ["/usr/local/bin/worker-start.sh"]
+    mem_limit: 2560m
+    volumes:
+      - datanode2_data:/root/hdfs/datanode
+    networks:
+      - hadoopnet
+    restart: unless-stopped
+
+  kafka:
+    image: apache/kafka:3.7.2
+    hostname: kafka
+    mem_limit: 768m
+    ports:
+      - "${KAFKA_HOST_PORT:-9092}:9092"
+    environment:
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: INTERNAL://:29092,EXTERNAL://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:29092,EXTERNAL://localhost:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_NODE_ID: 1
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_NUM_PARTITIONS: 3
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+      KAFKA_HEAP_OPTS: -Xmx384M -Xms384M
+      KAFKA_LOG_RETENTION_HOURS: 24
+      KAFKA_LOG_SEGMENT_BYTES: 67108864
+    volumes:
+      - kafka_data:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list >/dev/null 2>&1"]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+      start_period: 20s
+    networks:
+      - hadoopnet
+    restart: unless-stopped
+
+  kafka-init:
+    image: apache/kafka:3.7.2
+    depends_on:
+      kafka:
+        condition: service_healthy
+    entrypoint: ["/bin/bash", "-c"]
+    command:
+      - |
+        set -e
+        for topic in raw-stream results-stream dlq-stream; do
+          /opt/kafka/bin/kafka-topics.sh \
+            --bootstrap-server kafka:29092 \
+            --create --if-not-exists \
+            --topic "$$topic" \
+            --partitions 3 \
+            --replication-factor 1
+        done
+    restart: "no"
+    networks:
+      - hadoopnet
+
+  postgres:
+    image: postgres:15
+    hostname: postgres
+    mem_limit: 384m
+    command: ["postgres", "-c", "shared_buffers=64MB", "-c", "work_mem=4MB", "-c", "max_connections=30"]
+    environment: *postgres-env
+    ports:
+      - "${POSTGRES_HOST_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./postgres/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-mwallet} -d ${POSTGRES_DB:-mwallet}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks:
+      - hadoopnet
+    restart: unless-stopped
+
+  restitution:
+    <<: *python-image
+    command: ["python", "restitution/consumer_to_postgres.py"]
+    mem_limit: 192m
+    environment:
+      <<: *app-env
+      POSTGRES_INIT_SQL: /app/infra/postgres/init.sql
+    depends_on:
+      kafka:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+    volumes:
+      - ..:/app:ro
+    networks:
+      - hadoopnet
+    restart: unless-stopped
+
+  dashboard:
+    <<: *python-image
+    command:
+      - streamlit
+      - run
+      - dashboard/app.py
+      - --server.address=0.0.0.0
+      - --server.port=8501
+    mem_limit: 384m
+    environment:
+      <<: *app-env
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "${DASHBOARD_PORT:-8501}:8501"
+    volumes:
+      - ..:/app:ro
+    networks:
+      - hadoopnet
+    restart: unless-stopped
+
+networks:
+  hadoopnet:
+    name: ${HADOOP_NETWORK:-mwallet_hadoopnet}
+
+volumes:
+  namenode_data:
+  datanode1_data:
+  datanode2_data:
+  kafka_data:
+  postgres_data:

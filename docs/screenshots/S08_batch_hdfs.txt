@@ -1,2 +1,0 @@
-Found 1 items
--rw-r--r--   2 root supergroup    470.7 M 2026-11-07 17:19 /data/raw/batch/paysim.csv

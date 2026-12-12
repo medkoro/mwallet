@@ -1,4 +1,0 @@
-Topic: raw-stream	TopicId: fRvd3503Rne3WfTe9o4m1g	PartitionCount: 3	ReplicationFactor: 1	Configs: 
-	Topic: raw-stream	Partition: 0	Leader: 1	Replicas: 1	Isr: 1
-	Topic: raw-stream	Partition: 1	Leader: 1	Replicas: 1	Isr: 1
-	Topic: raw-stream	Partition: 2	Leader: 1	Replicas: 1	Isr: 1

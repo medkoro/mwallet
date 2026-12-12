@@ -1,0 +1,30 @@
+<?xml version="1.0"?>
+<!--
+  mWallet — profil 10 Go de RAM (hôte entier : Docker + WSL).
+  Chaque NodeManager offre 2048 Mo à YARN. Tailles des conteneurs Spark
+  (voir spark-defaults.conf) :
+    ApplicationMaster = 384m heap + 384m overhead = 768 Mo
+    Exécuteur         = 768m heap + 256m overhead = 1024 Mo
+  Toute combinaison de deux applications (2 AM + 2 exécuteurs) tient sur
+  les deux workers, donc les deux jobs streaming (ingestion + inférence)
+  peuvent tourner en même temps.
+-->
+<configuration>
+  <property><name>yarn.resourcemanager.hostname</name><value>hadoop-master</value></property>
+  <property><name>yarn.nodemanager.aux-services</name><value>mapreduce_shuffle</value></property>
+  <property><name>yarn.nodemanager.aux-services.mapreduce_shuffle.class</name><value>org.apache.hadoop.mapred.ShuffleHandler</value></property>
+  <property><name>yarn.nodemanager.pmem-check-enabled</name><value>false</value></property>
+  <property><name>yarn.nodemanager.vmem-check-enabled</name><value>false</value></property>
+
+  <property><name>yarn.nodemanager.resource.memory-mb</name><value>2048</value></property>
+  <property><name>yarn.nodemanager.resource.cpu-vcores</name><value>2</value></property>
+  <property><name>yarn.scheduler.minimum-allocation-mb</name><value>256</value></property>
+  <property><name>yarn.scheduler.maximum-allocation-mb</name><value>2048</value></property>
+  <property><name>yarn.scheduler.maximum-allocation-vcores</name><value>2</value></property>
+  <property><name>yarn.nodemanager.disk-health-checker.max-disk-utilization-per-disk-percentage</name><value>98</value></property>
+
+  <property>
+    <name>yarn.application.classpath</name>
+    <value>/usr/local/hadoop/etc/hadoop:/usr/local/hadoop/share/hadoop/common/lib/*:/usr/local/hadoop/share/hadoop/common/*:/usr/local/hadoop/share/hadoop/hdfs:/usr/local/hadoop/share/hadoop/hdfs/lib/*:/usr/local/hadoop/share/hadoop/hdfs/*:/usr/local/hadoop/share/hadoop/mapreduce/*:/usr/local/hadoop/share/hadoop/yarn:/usr/local/hadoop/share/hadoop/yarn/lib/*:/usr/local/hadoop/share/hadoop/yarn/*:/usr/local/hadoop/contrib/capacity-scheduler/*.jar</value>
+  </property>
+</configuration>

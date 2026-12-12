@@ -1,7 +1,8 @@
 from pyspark.sql import SparkSession, functions as F
 from pyspark.sql.types import *
 
-spark = SparkSession.builder.appName("mWallet-Ingest").getOrCreate()
+spark = (SparkSession.builder.appName("mWallet-Ingest")
+         .config("spark.sql.shuffle.partitions", "4").getOrCreate())
 spark.sparkContext.setLogLevel("WARN")
 
 schema = StructType([
@@ -17,7 +18,7 @@ raw = (spark.readStream.format("kafka")
        .option("kafka.bootstrap.servers", "kafka:29092")
        .option("subscribe", "raw-stream")
        .option("startingOffsets", "earliest")
-       .option("maxOffsetsPerTrigger", 50000)
+       .option("maxOffsetsPerTrigger", 20000)   # profil 10 Go
        .option("failOnDataLoss", "false")
        .load())
 

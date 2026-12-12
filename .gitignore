@@ -48,3 +48,27 @@ derby.log
 *.Zone.Identifier
 *:Zone.Identifier
 *.pdf
+
+# LaTeX build artifacts
+docs/*.aux
+docs/*.log
+docs/*.out
+docs/*.toc
+docs/*.fls
+docs/*.fdb_latexmk
+docs/*.synctex.gz
+__pycache__/
+
+# Academic report / presentation material (kept locally, not part of the code repo)
+docs/RAPPORT.*
+docs/COURSE_SUMMARY.md
+docs/CAPTURES.md
+docs/roadmap.md
+docs/ML_FEATURE_JUSTIFICATION.md
+docs/mWallet_Presentation_Codebase.*
+docs/screenshots/
+scripts/capture_screenshots.sh
+
+# Local tooling
+.claude/
+.env

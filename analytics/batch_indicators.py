@@ -1,25 +1,47 @@
-"""Batch analytics: read cold-path history from HDFS and compute indicators."""
-from pyspark.sql import SparkSession, functions as F
+"""Batch analytics: read cold-path history from HDFS and compute indicators.
 
-spark = SparkSession.builder.appName("mWallet-Batch-Analytics").getOrCreate()
-spark.sparkContext.setLogLevel("WARN")
+Source par défaut : le CSV complet de la voie froide (/data/raw/batch,
+6,36 M lignes), cohérent avec l'entraînement ML et analytics/sql_insights.py.
+--source stream calcule les mêmes indicateurs sur l'archive Parquet du flux.
+"""
+import argparse
+
+from pyspark.sql import SparkSession, functions as F
+from pyspark.sql.types import (DoubleType, IntegerType, StringType,
+                               StructField, StructType)
 
 STREAM_PATH = "/data/raw/stream"
 BATCH_PATH = "/data/raw/batch/paysim.csv"
 OUT_TYPE = "/data/processed/indicators_by_type"
 OUT_SUMMARY = "/data/processed/summary"
+SCHEMA = StructType([
+    StructField("step", IntegerType()), StructField("type", StringType()),
+    StructField("amount", DoubleType()), StructField("nameOrig", StringType()),
+    StructField("oldbalanceOrg", DoubleType()),
+    StructField("newbalanceOrig", DoubleType()),
+    StructField("nameDest", StringType()),
+    StructField("oldbalanceDest", DoubleType()),
+    StructField("newbalanceDest", DoubleType()),
+    StructField("isFraud", IntegerType()),
+    StructField("isFlaggedFraud", IntegerType()),
+])
 
-# Prefer the streamed Parquet history; fall back to the raw batch CSV.
-try:
+parser = argparse.ArgumentParser()
+parser.add_argument("--source", choices=["batch", "stream"], default="batch")
+args = parser.parse_args()
+
+spark = (SparkSession.builder.appName("mWallet-Batch-Analytics")
+         .config("spark.sql.shuffle.partitions", "8").getOrCreate())
+spark.sparkContext.setLogLevel("WARN")
+
+if args.source == "stream":
     df = spark.read.parquet(STREAM_PATH)
-    source = "stream-parquet"
-except Exception:
-    raw = spark.read.option("header", True).option("inferSchema", True).csv(BATCH_PATH)
-    df = raw.withColumn("isFraud", F.col("isFraud").cast("int")) \
-            .withColumn("amount", F.col("amount").cast("double"))
-    source = "batch-csv"
-
-print(f"Source: {source}, rows: {df.count()}")
+else:
+    df = spark.read.schema(SCHEMA).option("header", True).csv(BATCH_PATH)
+# Les événements de test DLQ peuvent atteindre l'archive brute : on ne garde
+# que les lignes exploitables.
+df = df.filter(F.col("type").isNotNull() & F.col("amount").isNotNull())
+print(f"Source: {args.source}, rows: {df.count()}")
 
 by_type = (
     df.groupBy("type")
@@ -38,8 +60,8 @@ summary = df.agg(
     F.sum("amount").alias("total_amount"),
 ).withColumn("fraud_rate", F.col("total_fraud") / F.col("total_tx"))
 
-(by_type.write.mode("overwrite").parquet(OUT_TYPE))
-(summary.coalesce(1).write.mode("overwrite").parquet(OUT_SUMMARY))
+by_type.write.mode("overwrite").parquet(OUT_TYPE)
+summary.coalesce(1).write.mode("overwrite").parquet(OUT_SUMMARY)
 
 print("Indicators by type:")
 by_type.show(truncate=False)

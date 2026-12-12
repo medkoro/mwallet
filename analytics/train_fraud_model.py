@@ -10,6 +10,7 @@ from pyspark.ml.classification import (DecisionTreeClassifier,
 from pyspark.ml.evaluation import BinaryClassificationEvaluator
 from pyspark.ml.feature import StandardScaler, StringIndexer, VectorAssembler
 from pyspark.mllib.evaluation import MulticlassMetrics
+from pyspark import StorageLevel
 from pyspark.sql import SparkSession, functions as F
 from pyspark.sql.types import (DoubleType, IntegerType, LongType, StringType,
                                 StructField, StructType)
@@ -41,7 +42,11 @@ parser.add_argument("--sample-limit", type=int, default=200000)
 parser.add_argument("--sample-fraction", type=float, default=1.0)
 args = parser.parse_args()
 
-spark = SparkSession.builder.appName("mWallet-Train-Fraud").getOrCreate()
+# Profil 10 Go : 2 exécuteurs de 768m (+256m overhead). Les valeurs viennent
+# de spark-defaults.conf ; seules les options propres au job sont fixées ici.
+spark = (SparkSession.builder.appName("mWallet-Train-Fraud")
+         .config("spark.sql.shuffle.partitions", "8")
+         .getOrCreate())
 spark.sparkContext.setLogLevel("WARN")
 
 
@@ -110,11 +115,20 @@ def print_metrics(title, metrics_by_name):
 
 
 df = spark.read.schema(SCHEMA).option("header", "true").csv(BATCH_PATH)
-sampled = df.sample(args.sample_fraction, seed=SEED)
+# Uniform random sample over the WHOLE file. A plain .limit() only returns the
+# first HDFS partition (a few consecutive steps), which biases the `hour`
+# feature: night hours of a single day then contain almost only fraud.
+fraction = args.sample_fraction
+if args.sample_limit > 0:
+    total_rows = df.count()
+    fraction = min(fraction, 1.02 * args.sample_limit / total_rows)
+sampled = df.sample(fraction, seed=SEED)
 df = sampled.limit(args.sample_limit) if args.sample_limit > 0 else sampled
 df = (df.withColumn("label", F.col("isFraud").cast("double"))
         .withColumn("hour", (F.col("step") % 24).cast("double")))
-df.cache()
+# MEMORY_AND_DISK : l'échantillon déborde sur disque au lieu de faire
+# échouer un exécuteur de 768m.
+df = df.repartition(4).persist(StorageLevel.MEMORY_AND_DISK)
 
 train, validation, test = df.randomSplit([0.70, 0.15, 0.15], seed=SEED)
 print(
@@ -127,7 +141,8 @@ classifiers = {
     "LogisticRegression": LogisticRegression(
         featuresCol="features", labelCol="label", maxIter=20),
     "RandomForest": RandomForestClassifier(
-        featuresCol="features", labelCol="label", numTrees=30, seed=SEED),
+        featuresCol="features", labelCol="label", numTrees=30, seed=SEED,
+        maxMemoryInMB=128),
     "DecisionTree": DecisionTreeClassifier(
         featuresCol="features", labelCol="label", maxDepth=8, seed=SEED),
 }
@@ -171,7 +186,8 @@ if best_name == "LogisticRegression_tuned":
         regParam=best_reg)
 elif best_name == "RandomForest":
     final_classifier = RandomForestClassifier(
-        featuresCol="features", labelCol="label", numTrees=30, seed=SEED)
+        featuresCol="features", labelCol="label", numTrees=30, seed=SEED,
+        maxMemoryInMB=128)
 else:
     final_classifier = DecisionTreeClassifier(
         featuresCol="features", labelCol="label", maxDepth=8, seed=SEED)
@@ -238,7 +254,7 @@ metadata = {
     "version": version,
     "created_at": datetime.now(timezone.utc).isoformat(),
     "dataset": BATCH_PATH,
-    "sample_fraction": args.sample_fraction,
+    "sample_fraction": fraction,
     "sample_limit": args.sample_limit,
     "seed": SEED,
     "label": "isFraud",

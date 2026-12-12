@@ -1,0 +1,17 @@
+<?xml version="1.0"?>
+<!-- Une seule file "default". La part de mémoire réservée aux AM passe à 50 %
+     (10 % par défaut) pour que deux applications Spark (2 AM de 768 Mo)
+     soient admises sur un cluster de 4 Go. -->
+<configuration>
+  <property><name>yarn.scheduler.capacity.maximum-applications</name><value>100</value></property>
+  <property><name>yarn.scheduler.capacity.maximum-am-resource-percent</name><value>0.5</value></property>
+  <property><name>yarn.scheduler.capacity.resource-calculator</name><value>org.apache.hadoop.yarn.util.resource.DefaultResourceCalculator</value></property>
+  <property><name>yarn.scheduler.capacity.root.queues</name><value>default</value></property>
+  <property><name>yarn.scheduler.capacity.root.default.capacity</name><value>100</value></property>
+  <property><name>yarn.scheduler.capacity.root.default.maximum-capacity</name><value>100</value></property>
+  <property><name>yarn.scheduler.capacity.root.default.user-limit-factor</name><value>1</value></property>
+  <property><name>yarn.scheduler.capacity.root.default.state</name><value>RUNNING</value></property>
+  <property><name>yarn.scheduler.capacity.root.default.acl_submit_applications</name><value>*</value></property>
+  <property><name>yarn.scheduler.capacity.root.default.acl_administer_queue</name><value>*</value></property>
+  <property><name>yarn.scheduler.capacity.node-locality-delay</name><value>40</value></property>
+</configuration>

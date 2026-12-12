@@ -1,6 +1,0 @@
-Found 2 items
--rw-r--r--   2 root supergroup          0 2026-11-20 18:58 /data/processed/indicators_by_type/_SUCCESS
--rw-r--r--   2 root supergroup      1.7 K 2026-11-20 18:58 /data/processed/indicators_by_type/part-00000-eaf8f39d-e255-49da-884f-93aeed64aae2-c000.snappy.parquet
-Found 2 items
--rw-r--r--   2 root supergroup          0 2026-11-20 18:58 /data/processed/summary/_SUCCESS
--rw-r--r--   2 root supergroup      1.3 K 2026-11-20 18:58 /data/processed/summary/part-00000-460a07b6-5a67-44fd-a2ec-fe607c7f3a3b-c000.snappy.parquet
